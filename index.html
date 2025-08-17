@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Resize and Upload Image</title>
+  <style>
+	img.preview {
+	  max-width: 100%;
+	  max-height: 300px;
+	  margin: 10px 0;
+	}
+	#gallery img {
+	  max-width: 200px;
+	  margin: 10px;
+	}
+  </style>
+</head>
+<body>
+  <h1>Resize and Upload an Image</h1>
+
+  <!-- Image selection input -->
+  <input type="file" id="imageInput" accept="image/*"><br><br>
+
+  <!-- Upload button -->
+  <button onclick="resizeAndUpload()">Upload</button>
+
+  <!-- Show uploaded images button -->
+  <div><br><button onclick="showAllImages()">Show All Uploaded Images</button></div>
+
+  <!-- Resized preview display -->
+  <div id="preview"></div>
+
+  <!-- Display all images from the uploads folder -->
+  <div id="gallery"></div>
+
+  <script>
+	let resizedBlob = null;
+	let resizedFileName = '';
+
+	//
+	// RESIZE IMAGE
+	// Resizes the selected image to a max height of 800px and shows a preview.
+	//
+	document.getElementById('imageInput').addEventListener('change', () => {
+	  const file = document.getElementById('imageInput').files[0];
+	  if (!file) return;
+
+	  const reader = new FileReader();
+	  reader.onload = function (e) {
+		const img = new Image();
+		img.onload = function () {
+		  const maxHeight = 800;
+		  const scale = maxHeight / img.height;
+		  const newHeight = maxHeight;
+		  const newWidth = img.width * scale;
+
+		  const canvas = document.createElement('canvas');
+		  canvas.width = newWidth;
+		  canvas.height = newHeight;
+
+		  const ctx = canvas.getContext('2d');
+		  ctx.drawImage(img, 0, 0, newWidth, newHeight);
+
+		  // Show preview
+		  const previewDiv = document.getElementById('preview');
+		  previewDiv.innerHTML = '';
+		  const previewImg = document.createElement('img');
+		  previewImg.className = 'preview';
+		  previewImg.src = canvas.toDataURL('image/jpeg', 0.8);
+		  previewDiv.appendChild(previewImg);
+
+		  // Store blob for upload
+		  canvas.toBlob(function (blob) {
+			resizedBlob = blob;
+			resizedFileName = file.name;
+		  }, 'image/jpeg', 0.8);
+		};
+		img.src = e.target.result;
+	  };
+	  reader.readAsDataURL(file);
+	});
+
+	/**
+	 * Uploads the previously resized image blob to the server.
+	 */
+	function resizeAndUpload() {
+	  if (!resizedBlob) {
+		alert("Please select and preview an image first.");
+		return;
+	  }
+
+	  const formData = new FormData();
+	  formData.append('image', resizedBlob, resizedFileName);
+
+	  fetch('upload.php', {
+		method: 'POST',
+		body: formData
+	  })
+		.then(res => res.text())
+		.then(text => alert(text))
+		.catch(err => console.error('Upload failed:', err));
+	}
+
+	/**
+	 * Fetches and displays all images from the uploads/ folder.
+	 */
+	function showAllImages() {
+	  fetch('list_images.php')
+		.then(response => response.json())
+		.then(images => {
+		  const gallery = document.getElementById('gallery');
+		  gallery.innerHTML = '';
+
+		  if (images.length === 0) {
+			gallery.textContent = 'No images found.';
+			return;
+		  }
+
+		  images.forEach(imgName => {
+			const img = document.createElement('img');
+			img.src = 'uploads/' + imgName;
+			gallery.appendChild(img);
+		  });
+		})
+		.catch(err => {
+		  console.error('Error fetching image list:', err);
+		});
+	}
+  </script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Resize & Upload Image</title>
+</head>
+<body>
+  <h1>Resize and Upload an Image</h1>
+
+  <!-- File input for user to select an image -->
+  <input type="file" id="imageInput" accept="image/*"><br><br>
+
+  <!-- Button triggers resize and upload process -->
+  <button onclick="resizeAndUpload()">Upload</button>
+
+  <!-- Optional preview area for showing resized image -->
+  <div id="preview"></div>
+
+  <script>
+	/**
+	 * Resizes the selected image client-side and uploads it to the server.
+	 */
+	function resizeAndUpload() {
+	  const fileInput = document.getElementById('imageInput');
+	  const file = fileInput.files[0];
+
+	  // Ensure a file is selected
+	  if (!file) return alert("Please select an image.");
+
+	  const reader = new FileReader();
+
+	  // When the file is loaded, create an Image object
+	  reader.onload = function(e) {
+		const img = new Image();
+
+		// When the image is loaded, resize it using a canvas
+		img.onload = function() {
+		  const canvas = document.createElement('canvas');
+
+		  // Set max width and calculate scale ratio to maintain aspect ratio
+		  const maxWidth = 800;
+		  const scale = maxWidth / img.width;
+		  canvas.width = maxWidth;
+		  canvas.height = img.height * scale;
+
+		  // Draw the original image scaled onto the canvas
+		  const ctx = canvas.getContext('2d');
+		  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+		  // Convert the canvas image to a compressed Blob (JPEG format, quality 80%)
+		  canvas.toBlob(function(blob) {
+			const formData = new FormData();
+			// Append the resized image blob to form data as if it's a file
+			formData.append('image', blob, file.name);
+
+			// Send the image to the server via a POST request
+			fetch('upload.php', {
+			  method: 'POST',
+			  body: formData
+			})
+			.then(res => res.text())             // Read response text
+			.then(text => alert(text))           // Show server response (success or error)
+			.catch(err => console.error('Upload failed:', err));  // Handle errors
+		  }, 'image/jpeg', 0.8);  // Format and quality setting
+		};
+
+		// Set image source to the base64 data from FileReader
+		img.src = e.target.result;
+	  };
+
+	  // Read the selected image file as a Data URL
+	  reader.readAsDataURL(file);
+	}
+  </script>
+</body>
+</html>
